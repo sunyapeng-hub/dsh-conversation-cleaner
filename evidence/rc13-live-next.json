@@ -1,0 +1,40 @@
+{
+  "version": "1.0.0-rc.13",
+  "host": "DSH Next 2.0.22-next / Core 0.2.2-rc.1",
+  "scope": "Real desktop profile and native UI; only new acceptance conversations are deleted",
+  "startedAt": "2026-12-09T03:49:34.646Z",
+  "checks": [
+    "exactly one red trash permanent-deletion menu; no legacy deletion or recovery menu",
+    "confirmation contains selected title, one preservation warning and cancel/delete buttons, without range, checkbox or file details",
+    "cancel performs no commit and preserves the conversation log",
+    "actual permanent deletion closes the confirmation automatically and removes the selected sidebar row",
+    "other fixture log, workspace file and all pre-existing conversations are preserved",
+    "recovery history opens from plugin details/settings without touching old records",
+    "completed permanent operation has no pending recovery"
+  ],
+  "screenshots": [
+    "evidence/screenshots/rc13-live-next-menu.png",
+    "evidence/screenshots/rc13-live-next-confirmation.png"
+  ],
+  "relatedClientTests": {
+    "command": "node --test tests/client-flows.test.mjs",
+    "passed": 17,
+    "failed": 0
+  },
+  "status": "PASS",
+  "finishedAt": "2026-12-09T03:51:21.596Z",
+  "cleanup": {
+    "temporaryConversationsRemoved": true,
+    "temporaryWorkspaceUnregistered": true,
+    "existingConversationsPreserved": true,
+    "workspaceFileRetained": true
+  },
+  "finalRestart": {
+    "InstalledVersion": "1.0.0-rc.13",
+    "NormalStartup": true,
+    "HostReady": true,
+    "RendererReady": true,
+    "Coordinated": true,
+    "TemporaryDebugPortClosed": true
+  }
+}

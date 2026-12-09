@@ -1,0 +1,79 @@
+{
+  "status": "PASS",
+  "version": "1.0.0-rc.13",
+  "scope": "真实React 18.3.1 + 模拟宿主UI/API；直接加载当前客户端源码。所有会话、插件详情与API结果均为合成数据；无真实DSH/NEXT Profile或会话访问。仅验收插件贡献菜单项，不声明宿主整体菜单顺序。",
+  "preview": "research/ui-preview/preview-rc13.html",
+  "checks": [
+    {
+      "name": "zh: plugin contributes only one red trash permanent-delete menu item",
+      "status": "PASS"
+    },
+    {
+      "name": "zh: confirmation contains only title, single description and cancel/delete actions with fixed selected-only plan",
+      "status": "PASS"
+    },
+    {
+      "name": "zh: 360x640 narrow confirmation remains within viewport",
+      "status": "PASS"
+    },
+    {
+      "name": "zh: cancellation sends no commit",
+      "status": "PASS"
+    },
+    {
+      "name": "zh: explicit permanent confirmation targets second selected session and closes automatically without result screen",
+      "status": "PASS"
+    },
+    {
+      "name": "zh: recovery opens from actual plugin-detail action slot and remains accessible on narrow screens",
+      "status": "PASS"
+    },
+    {
+      "name": "en: plugin contributes only one red trash permanent-delete menu item",
+      "status": "PASS"
+    },
+    {
+      "name": "en: confirmation contains only title, single description and cancel/delete actions with fixed selected-only plan",
+      "status": "PASS"
+    },
+    {
+      "name": "en: 360x640 narrow confirmation remains within viewport",
+      "status": "PASS"
+    },
+    {
+      "name": "en: cancellation sends no commit",
+      "status": "PASS"
+    },
+    {
+      "name": "en: explicit permanent confirmation targets second selected session and closes automatically without result screen",
+      "status": "PASS"
+    },
+    {
+      "name": "en: recovery opens from actual plugin-detail action slot and remains accessible on narrow screens",
+      "status": "PASS"
+    },
+    {
+      "name": "real React lifecycle has no page errors and issues no actual cleaner or external network requests",
+      "status": "PASS"
+    },
+    {
+      "name": "self-contained local HTML preview opens and prepares confirmation",
+      "status": "PASS"
+    }
+  ],
+  "screenshots": [
+    "evidence/screenshots/rc13-menu-zh.png",
+    "evidence/screenshots/rc13-confirmation-zh.png",
+    "evidence/screenshots/rc13-narrow-zh.png",
+    "evidence/screenshots/rc13-plugin-settings-zh.png",
+    "evidence/screenshots/rc13-recovery-zh.png",
+    "evidence/screenshots/rc13-menu-en.png",
+    "evidence/screenshots/rc13-confirmation-en.png",
+    "evidence/screenshots/rc13-narrow-en.png",
+    "evidence/screenshots/rc13-plugin-settings-en.png",
+    "evidence/screenshots/rc13-recovery-en.png"
+  ],
+  "pageErrors": [],
+  "blockedRequests": [],
+  "serverClosed": true
+}

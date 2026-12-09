@@ -32,14 +32,15 @@ window.__ModuleLoader__.load({
     Object.assign(en,{history:'Deletion history and recovery',restoreAction:'Restore',restored:'Restored',ungrouped:'Restore as ungrouped conversation',resumePurge:'Continue permanent deletion',compact:'Clean old remnants',noOperations:'No deletion history.',operation:'Deletion record',refreshHistory:'Refresh',recoveryDone:'Operation completed',historyHelp:'Choose one record to restore, continue an interrupted permanent deletion, or clear old completed remnants.'});
     Object.assign(zh,{history:'删除记录与恢复',restoreAction:'恢复',restored:'已恢复',ungrouped:'恢复为未分组对话',resumePurge:'继续永久清理',compact:'清理旧残留',noOperations:'暂无删除记录。',operation:'删除记录',refreshHistory:'刷新',recoveryDone:'操作已完成',historyHelp:'选择一条记录，恢复对话、继续中断的永久清理，或清理旧的已完成残留。'});
     Object.assign(reasons,{
-      RECOVERY_REQUIRED:['存在未完成操作，请打开删除记录与恢复。','An interrupted operation needs attention. Open deletion history and recovery.'],
+      RECOVERY_REQUIRED:['存在未完成操作，请到插件设置的“删除记录与恢复”中处理。','An interrupted operation needs attention. Open deletion history and recovery in plugin settings.'],
       RESTORE_FAILED:['恢复未完成，可在删除记录与恢复中重试。','Restore did not finish. Retry in deletion history and recovery.'],
       RESTORE_WORKSPACE_MISSING:['原工作区已不存在，可恢复为未分组对话。','The original workspace no longer exists. You can restore as an ungrouped conversation.'],
       PURGE_INCOMPLETE:['永久清理未完成，可在删除记录与恢复中继续。','Permanent deletion did not finish. Continue in deletion history and recovery.']
     });
     Object.assign(en,{recoverable:'Recoverable',purgeUnfinished:'Deletion incomplete',restoreFailed:'Restore failed',permanentlyDeleted:'Permanently deleted',processing:'In progress'});
     Object.assign(zh,{recoverable:'可恢复',purgeUnfinished:'清理未完成',restoreFailed:'恢复失败',permanentlyDeleted:'已永久删除',processing:'处理中'});
-    const recoveryErrors=new Set(['RECOVERY_REQUIRED','RESTORE_FAILED','RESTORE_WORKSPACE_MISSING','PURGE_INCOMPLETE']);
+    en.deleteDescription='Permanent deletion cannot be restored. Workspace files, attachments and child conversations stay.';
+    zh.deleteDescription='永久删除后无法恢复。工作区文件、附件及子对话会保留。';
     let request=null,requestNonce=0;const listeners=new Set();
     const notify=()=>listeners.forEach(f=>f(request));
     async function post(action,body,signal) {
@@ -49,11 +50,9 @@ window.__ModuleLoader__.load({
     function openHistory(operationId) {request={view:'history',operationId,nonce:++requestNonce};notify();}
     function Menu({sessionId,displayTitle,useMenuOpenState,t}) {
       const [,setOpen]=useMenuOpenState();
-      const openDeletion=intent=>{setOpen(false);request={sessionId,title:displayTitle||(t('menu')==='删除对话'?'未命名对话':'Untitled conversation'),intent,nonce:++requestNonce};notify();};
+      const openDeletion=()=>{setOpen(false);request={sessionId,title:displayTitle||(t('menu')==='删除对话'?'未命名对话':'Untitled conversation'),nonce:++requestNonce};notify();};
       return h(React.Fragment,null,
-        h(ui.MenuItemButton,{danger:true,separatorBefore:true,onSelect:()=>openDeletion('recoverable')},t('menu')),
-        h(ui.MenuItemButton,{onSelect:()=>{setOpen(false);openHistory();}},h('span',{className:'dcc-menu-history'},t('history'))),
-        h(ui.MenuItemButton,{danger:true,separatorBefore:true,onSelect:()=>openDeletion('permanent')},
+        h(ui.MenuItemButton,{danger:true,separatorBefore:true,onSelect:openDeletion},
           h('span',{className:'dcc-menu-action',style:{display:'inline-flex',alignItems:'center',gap:8}},h('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true,focusable:'false'},h('path',{d:'M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6'})),t('permanentRemove'))));
     }
     function Dialog({t}) {
@@ -62,64 +61,39 @@ window.__ModuleLoader__.load({
       return selected?h(selected.view==='history'?RecoveryDialog:DialogBody,{key:selected.nonce,selected,t}):null;
     }
     function DialogBody({selected,t}) {
-      const quickPermanent=selected.intent==='permanent';
-      const [mode,setMode]=React.useState('chat_only'),[children,setChildren]=React.useState(false),[plan,setPlan]=React.useState(null),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),[revision,setRevision]=React.useState(0),[permanent,setPermanent]=React.useState(quickPermanent),[result,setResult]=React.useState(null);
+      const [plan,setPlan]=React.useState(null),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),[revision,setRevision]=React.useState(0);
       const inFlight=React.useRef(false),chinese=t('menu')==='删除对话';
       const reason=code=>reasons[code]?.[chinese?0:1]??code;
       React.useEffect(()=>{
-        if(result)return;
         const controller=new AbortController();let active=true;setPlan(null);setError('');
-        post('plan',{sessionId:selected.sessionId,mode,includeDescendants:children},controller.signal).then(value=>{
+        post('plan',{sessionId:selected.sessionId,mode:'chat_only',includeDescendants:false},controller.signal).then(value=>{
           if(active){if(value.expiresAt>Date.now())setPlan(value);else setError('PLAN_EXPIRED');}
         }).catch(e=>{if(active&&e.name!=='AbortError')setError(e.message);});
         return()=>{active=false;controller.abort();};
-      },[mode,children,revision,!!result]);
+      },[revision]);
       React.useEffect(()=>{
-        if(!plan||result)return;
+        if(!plan)return;
         const remaining=plan.expiresAt-Date.now();
         const timer=setTimeout(()=>{if(!inFlight.current){setPlan(null);setRevision(r=>r+1);}},Math.max(0,remaining-Math.min(1000,remaining/10)));
         return()=>clearTimeout(timer);
-      },[plan,!!result]);
+      },[plan]);
       const close=()=>{if(!inFlight.current){request=null;notify();}};
       const ready=!!plan&&plan.expiresAt>Date.now()&&!plan.blockers.length&&!error;
       const submit=async()=>{
         if(inFlight.current||!plan||plan.blockers.length||error)return;
         if(plan.expiresAt<=Date.now()){setPlan(null);setRevision(r=>r+1);return;}
-        inFlight.current=true;setBusy(true);setError('');
-        try{setResult(await post('commit',{planId:plan.planId,confirmation:plan.confirmation,acknowledged:true,permanent}));}
+        inFlight.current=true;setBusy(true);setError('');let completed=false;
+        try{await post('commit',{planId:plan.planId,confirmation:plan.confirmation,acknowledged:true,permanent:true});completed=true;request=null;notify();}
         catch(e){setPlan(null);setError(e.message);}
-        finally{inFlight.current=false;setBusy(false);}
+        finally{inFlight.current=false;if(!completed)setBusy(false);}
       };
-      const restore=async(ungrouped=false)=>{
-        if(inFlight.current||!result?.restorable)return;
-        inFlight.current=true;setBusy(true);setError('');
-        try{await post('restore',{operationId:result.operationId,acknowledged:true,...(ungrouped?{ungrouped:true}:{})});setResult({...result,restorable:false,restored:true});}
-        catch(e){setError(e.message);}
-        finally{inFlight.current=false;setBusy(false);}
-      };
-      const recoveryLink=recoveryErrors.has(error)&&h('button',{type:'button',className:'dcc-refresh',disabled:busy,onClick:()=>openHistory(result?.operationId)},t('history'));
-      const fmt=n=>n==null?t('unknown'):new Intl.NumberFormat().format(n)+' B';
-      const body=result?h('div',{className:'dcc-success'},h('p',{role:'status'},t(result.restored?'restored':'done')),
-        result.restorable&&h('button',{type:'button',className:'dcc-refresh',disabled:busy,onClick:()=>restore()},t('restoreAction')),
-        error&&h('p',{className:'dcc-error',role:'alert'},reason(error)),
-        error==='RESTORE_WORKSPACE_MISSING'&&h('button',{type:'button',className:'dcc-refresh',disabled:busy,onClick:()=>restore(true)},t('ungrouped')),recoveryLink,
-        result.restorable&&h('details',null,h('summary',null,t('recoveryInfo')),h('p',null,t('quarantine')),h('code',null,result.operationId))):h(React.Fragment,null,
+      return h(ui.Modal,{open:true,onClose:close,title:t('permanentRemove'),closeLabel:t('close'),className:'dcc-modal',contentClassName:'dcc-content',footer:h('div',{className:'dcc-footer'},h('button',{type:'button',disabled:busy,onClick:close},t('cancel')),h('button',{type:'button',className:'dcc-danger',disabled:busy||!ready,onClick:submit},t(busy?'busy':'permanentRemove')))},
         h('p',{className:'dcc-sub'},selected.title),
-        !quickPermanent&&h('fieldset',{disabled:busy,className:'dcc-modes'},h('legend',null,t('scope')),['chat_only','chat_and_outputs','full'].map(value=>h('label',{key:value,className:'dcc-mode'},h('input',{type:'radio',name:'dcc-mode',value,checked:mode===value,onChange:()=>{setPlan(null);setMode(value);}}),t(value)))),
-        !plan?.warnings?.length&&h('p',{className:'dcc-help'},t({chat_only:'a',chat_and_outputs:'b',full:'c'}[mode])),
-        plan?.warnings?.length>0&&h('div',{className:'dcc-help',role:'note'},plan.warnings.map(code=>h('p',{key:code},reason(code)))),
-        !quickPermanent&&(plan?.children?.length>0||children)&&h('label',{className:'dcc-check'},h('input',{type:'checkbox',checked:children,disabled:busy,onChange:e=>{setPlan(null);setChildren(e.target.checked);}}),t('children')+' ('+(plan?.children?.length??'…')+')'),
+        h('p',{className:'dcc-help'},t('deleteDescription')),
         !plan&&!error&&h('p',{role:'status',className:'dcc-help'},t('loading')),
-        plan&&h('details',{className:'dcc-details'},h('summary',null,t('list')+' · '+plan.counts.files+' '+t('files')+' · '+fmt(plan.counts.bytes)),
-          h('dl',{className:'dcc-meta'},h('dt',null,t('id')),h('dd',null,selected.sessionId),h('dt',null,t('cwd')),h('dd',null,plan.session.cwd),h('dt',null,t('logs')),h('dd',null,fmt(plan.session.logBytes)),h('dt',null,t('outputs')),h('dd',null,mode==='chat_only'||plan.resourcePolicy==='preserve_unverified'?t('unknown'):String(plan.counts.outputs)),h('dt',null,t('attachments')),h('dd',null,mode==='full'&&plan.session.attachmentCount!=null?String(plan.session.attachmentCount):t('unknown'))),
-          h('ul',{className:'dcc-list'},plan.candidates.map(u=>h('li',{key:u.path},h('code',null,u.path),' · '+fmt(u.size))),plan.preserved.map(u=>h('li',{key:u.path},t('keep')+': ',h('code',null,u.path),' — '+reason(u.reason))))),
         plan?.blockers?.length>0&&h('div',{className:'dcc-warning',role:'alert'},plan.blockers.map(code=>h('p',{key:code},reason(code)))),
-        error&&h('p',{className:'dcc-error',role:'alert'},reason(error)),recoveryLink,
-        !busy&&(error||plan?.blockers?.length>0)&&h('button',{type:'button',className:'dcc-refresh',onClick:()=>setRevision(r=>r+1)},t('retry')),
-        !quickPermanent&&h('label',{className:'dcc-check'},h('input',{type:'checkbox',checked:permanent,disabled:busy,onChange:e=>setPermanent(e.target.checked)}),t('permanent')),
-        permanent&&h('p',{className:'dcc-warning'},t('permanentWarning'))
-      );
-      return h(ui.Modal,{open:true,onClose:close,title:t(quickPermanent?'permanentRemove':'title'),closeLabel:t('close'),className:'dcc-modal',contentClassName:'dcc-content',footer:h('div',{className:'dcc-footer'},h('button',{type:'button',disabled:busy,onClick:close},t(result?'close':'cancel')),!result&&h('button',{type:'button',className:'dcc-danger',disabled:busy||!ready,onClick:submit},t(busy?'busy':permanent?'permanentRemove':'remove')))},body);
+        error&&h('p',{className:'dcc-error',role:'alert'},reason(error)),
+        !busy&&(error||plan?.blockers?.length>0)&&h('button',{type:'button',className:'dcc-refresh',onClick:()=>setRevision(r=>r+1)},t('retry')));
     }
     function RecoveryDialog({selected,t}) {
       const [operations,setOperations]=React.useState(null),[operationId,setOperationId]=React.useState(selected.operationId??''),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false),[revision,setRevision]=React.useState(0),[status,setStatus]=React.useState('');
