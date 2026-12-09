@@ -1,0 +1,77 @@
+{
+  "status": "PASS",
+  "version": "1.0.0-rc.12",
+  "scope": "真实React 18.3.1 + 模拟宿主UI/API；源代码直接加载；未访问真实DSH/NEXT宿主或会话。仅确认插件贡献的菜单顺序；不声明真实宿主整体菜单绝对底部。",
+  "preview": "research/ui-preview/preview.html (self-contained, can open directly)",
+  "checks": [
+    {
+      "name": "zh: last plugin menu item is red and has trash icon",
+      "status": "PASS"
+    },
+    {
+      "name": "zh: full ordinary preview cancels without commit",
+      "status": "PASS"
+    },
+    {
+      "name": "zh: permanent shortcut remains selected-only after full ordinary scope, warning shown, no inputs, narrow footer visible",
+      "status": "PASS"
+    },
+    {
+      "name": "zh: permanent cancel sends zero commits",
+      "status": "PASS"
+    },
+    {
+      "name": "zh: reopening ordinary delete resets scope/permanent and retains recoverable flow",
+      "status": "PASS"
+    },
+    {
+      "name": "zh: explicit permanent confirmation submits permanent=true for chosen session and offers no restore",
+      "status": "PASS"
+    },
+    {
+      "name": "en: last plugin menu item is red and has trash icon",
+      "status": "PASS"
+    },
+    {
+      "name": "en: full ordinary preview cancels without commit",
+      "status": "PASS"
+    },
+    {
+      "name": "en: permanent shortcut remains selected-only after full ordinary scope, warning shown, no inputs, narrow footer visible",
+      "status": "PASS"
+    },
+    {
+      "name": "en: permanent cancel sends zero commits",
+      "status": "PASS"
+    },
+    {
+      "name": "en: reopening ordinary delete resets scope/permanent and retains recoverable flow",
+      "status": "PASS"
+    },
+    {
+      "name": "en: explicit permanent confirmation submits permanent=true for chosen session and offers no restore",
+      "status": "PASS"
+    },
+    {
+      "name": "real React lifecycle: no page errors; no external or cleaner network requests",
+      "status": "PASS"
+    },
+    {
+      "name": "self-contained preview opens directly from local HTML and can open permanent confirmation",
+      "status": "PASS"
+    }
+  ],
+  "screenshots": [
+    "evidence/screenshots/rc12-menu-zh.png",
+    "evidence/screenshots/rc12-confirmation-zh.png",
+    "evidence/screenshots/rc12-narrow-zh.png",
+    "evidence/screenshots/rc12-menu-en.png",
+    "evidence/screenshots/rc12-confirmation-en.png",
+    "evidence/screenshots/rc12-narrow-en.png"
+  ],
+  "pageErrors": [],
+  "blockedRequests": [],
+  "startedAt": "2026-12-09T03:18:48.616Z",
+  "finishedAt": "2026-12-09T03:18:53.146Z",
+  "serverClosed": true
+}

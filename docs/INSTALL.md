@@ -1,21 +1,24 @@
 # 安装、升级与卸载
 
-当前包：`dsh-conversation-cleaner-1.0.0-rc.11.tgz`。验证范围：Windows、NEXT 2.0.20-next / Core 0.2.1-rc.3，以及官方 DSH Web 0.2.1-rc.3。
+当前版本：`1.0.0-rc.12`。[下载安装包](https://github.com/sunyapeng-hub/dsh-conversation-cleaner/releases/download/v1.0.0-rc.12/dsh-conversation-cleaner-1.0.0-rc.12.tgz)。本次实际验证范围见 [rc.12 发布说明](RELEASE_NOTES_RC12.md)。
 
 ## NEXT
 
 1. 插件 → 添加插件。
-2. 输入 `https://github.com/sunyapeng-hub/dsh-conversation-cleaner`，或下载 tgz 后输入本地路径。
+2. 输入 `github:sunyapeng-hub/dsh-conversation-cleaner#v1.0.0-rc.12`，或输入下载的 tgz 本地绝对路径。
 3. 安装、启用，然后重启 NEXT，避免旧 ESM 模块留在内存。
-4. 悬停会话行，打开 `···`，选择「删除对话」。
+4. 悬停会话行，打开 `···` 或右键菜单，选择「永久删除」，在预览弹窗确认。此入口仅删除所选对话。
+
+需要可恢复删除或清理产出、附件时，使用原「删除对话」入口。
 
 `desktop` profile 只能由 Electron 管理，CLI 会拒绝修改。升级：在应用内卸载、返回列表、安装新版、启用并重启。卸载不清空隔离事务。
 
 ## 官方 DSH
 
 ```powershell
-dsh plugin --profile web add "./dsh-conversation-cleaner-1.0.0-rc.11.tgz"
-dsh --profile web
+Invoke-WebRequest -Uri "https://github.com/sunyapeng-hub/dsh-conversation-cleaner/releases/download/v1.0.0-rc.12/dsh-conversation-cleaner-1.0.0-rc.12.tgz" -OutFile "dsh-conversation-cleaner-1.0.0-rc.12.tgz"
+dsh plugin --profile web add ".\dsh-conversation-cleaner-1.0.0-rc.12.tgz"
+dsh web
 ```
 
 自选数据目录请在启动前设置 `DSH_HOME`，以实际 Host 报告的路径为准。默认配置即可，无需 `exclusiveDataRoot: true`。

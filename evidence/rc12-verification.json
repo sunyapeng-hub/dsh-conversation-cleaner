@@ -1,0 +1,56 @@
+{
+  "version": "1.0.0-rc.12",
+  "date": "2026-12-09",
+  "status": "PASS",
+  "platform": "Windows",
+  "runtime": {
+    "next": "2.0.22-next",
+    "core": "0.2.2-rc.1",
+    "cordis": "4.1.0",
+    "source": "Locally installed NEXT app.asar and declared unpacked runtime files, extracted to ignored research/installed-next."
+  },
+  "unitAndIntegration": {
+    "command": "npm test",
+    "tests": 152,
+    "passed": 151,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 1,
+    "skip": "Existing Windows symlink scenario",
+    "log": "research/rc12-final-tests.log"
+  },
+  "build": {
+    "command": "npm run build",
+    "status": "PASS",
+    "syntax": "node --check passed for the client and all changed backend dist modules",
+    "whitespace": "git diff --check passed"
+  },
+  "ui": {
+    "report": "evidence/rc12-ui.json",
+    "checks": 14,
+    "scope": "Real React 18.3.1 with simulated host primitives, slots and API. Chinese, English, selection-only scope, confirmation, cancellation, state reset and narrow screen."
+  },
+  "currentRuntimeChecks": [
+    "Original WebServer and NEXT server, automatic installed version discovery, exact reviewed version combinations only",
+    "Native ownership lock serializes HTTP mutations and preserves resource/fallback method handling",
+    "Original idle agent handles and startup lifecycle release only the selected agent",
+    "Maintenance and queued input block release; staged content-block attachments remain referenced",
+    "Real Cleaner plan and permanent commit in a temporary data root remove the selected conversation, release its agent and remove its registry entry",
+    "Another live agent, its original log bytes and workspace files survive; no pending transaction remains"
+  ],
+  "historicalSupportRetained": {
+    "core": "0.2.1-rc.3",
+    "cordis": "4.0.5",
+    "next": "2.0.20-next",
+    "scope": "Explicit compatibility entry and regression tests retained; historical Electron acceptance is documented separately."
+  },
+  "desktopAcceptance": {
+    "report": "evidence/rc12-live-next.json",
+    "status": "PASS",
+    "scope": "Native desktop installation, enable, menu, cancel, actual permanent deletion of new acceptance conversations, cleanup and normal restart. All pre-existing conversations retained."
+  },
+  "limits": [
+    "Only newly created acceptance conversations were deleted; no pre-existing user conversations were deleted",
+    "Desktop UI verification is limited to menu, cancellation, selected-only permanent deletion and restart on the stated Windows runtime; macOS/Linux and unknown Core/NEXT versions are unverified"
+  ]
+}

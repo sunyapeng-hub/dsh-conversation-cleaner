@@ -1,0 +1,39 @@
+{
+  "version": "1.0.0-rc.12",
+  "host": "DSH Next 2.0.22-next / Core 0.2.2-rc.1",
+  "scope": "Real desktop Profile, native plugin installer and actual menu clicks; only newly created Codex acceptance conversations are deleted",
+  "startedAt": "2026-12-09T03:27:56.575Z",
+  "checks": [
+    "permanent shortcut displays selected title, warning and fixed chat-only scope",
+    "cancel sends no commit and keeps conversation/log unchanged",
+    "actual permanent commit succeeded and selected conversation disappeared from live sidebar and persistence",
+    "other temporary conversation and its original log bytes survived",
+    "all pre-existing conversations remained listed",
+    "workspace sentinel file retained",
+    "completed permanent operation has no pending recovery"
+  ],
+  "status": "PASS",
+  "existingConversationsPreserved": true,
+  "finishedAt": "2026-12-09T03:30:52.247Z",
+  "screenshots": [
+    "evidence/screenshots/rc12-live-next-menu.png",
+    "evidence/screenshots/rc12-live-next-confirmation.png",
+    "evidence/screenshots/rc12-live-next-deleted.png"
+  ],
+  "cleanup": {
+    "temporaryConversationsRemoved": true,
+    "temporaryWorkspaceUnregistered": true,
+    "existingConversationsPreserved": true,
+    "workspaceSentinelRetained": true
+  },
+  "finalRestart": {
+    "mode": "normal desktop launch",
+    "profile": "desktop",
+    "installedVersion": "1.0.0-rc.12",
+    "bundleRegistered": true,
+    "temporaryDebugPortClosed": true,
+    "hostReady": true,
+    "rendererReady": true,
+    "coordinated": true
+  }
+}

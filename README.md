@@ -1,6 +1,10 @@
 # DSH Conversation Cleaner
 
-`1.0.0-rc.11`：历史会话缺少文件归属记录时也能删除。B/C 模式在依据不足时明确提示「本次仅删除对话，文件和附件保留」，不再阻止整个操作。不会根据 Shell/PowerShell 输出猜测文件归属；有完整依据的资源清理继续正常执行。
+`1.0.0-rc.12`：按参考菜单增加带垃圾桶图标的红色「永久删除」入口。会话行 `···` 或右键菜单 → **永久删除** → 确认。快捷入口仅删除所选对话，保留工作区文件、附件及子对话；点击菜单只生成预览，确认后才执行。
+
+原「删除对话」入口继续提供三种清理范围和可恢复删除。「删除记录与恢复」用于恢复普通删除或继续中断的永久清理。安装包和验证范围见 [rc.12 发布说明](docs/RELEASE_NOTES_RC12.md)。
+
+Windows DSH Next **2.0.22-next / Core 0.2.2-rc.1** 已完成真实桌面安装、菜单、取消、永久删除及重启验收，测试对话已清理，原有对话均保留。自动化测试 151 项通过、1 项平台跳过，界面专项检查 14 项通过。[实际桌面验收记录](evidence/rc12-live-next.json)
 
 | 范围 | 实际行为 |
 |---|---|
@@ -19,18 +23,22 @@
 NEXT：插件 → 添加插件，输入本仓库地址或下载包的本地路径；安装后启用并重启。
 
 - [仓库](https://github.com/sunyapeng-hub/dsh-conversation-cleaner)
-- [下载 rc.11](https://github.com/sunyapeng-hub/dsh-conversation-cleaner/raw/refs/heads/main/packages/dsh-conversation-cleaner-1.0.0-rc.11.tgz)
+- [rc.12 Release 与发布说明](https://github.com/sunyapeng-hub/dsh-conversation-cleaner/releases/tag/v1.0.0-rc.12)
+- [下载 rc.12 安装包](https://github.com/sunyapeng-hub/dsh-conversation-cleaner/releases/download/v1.0.0-rc.12/dsh-conversation-cleaner-1.0.0-rc.12.tgz)，在应用内选择该文件安装。
 
 官方 DSH：
 
 ```powershell
-dsh plugin --profile web add "./dsh-conversation-cleaner-1.0.0-rc.11.tgz"
+Invoke-WebRequest -Uri "https://github.com/sunyapeng-hub/dsh-conversation-cleaner/releases/download/v1.0.0-rc.12/dsh-conversation-cleaner-1.0.0-rc.12.tgz" -OutFile "dsh-conversation-cleaner-1.0.0-rc.12.tgz"
+dsh plugin --profile web add ".\dsh-conversation-cleaner-1.0.0-rc.12.tgz"
 ```
 
 NEXT 的 `desktop` profile 由 Electron 管理，使用应用内安装器。升级旧开发包时先卸载再安装，隔离区不会随卸载清空。
 
 ## 本次修复
 
+- rc.12：增加独立的「永久删除」菜单与精简确认框，固定仅所选对话，不包含子对话、文件和附件。取消不会提交；加载、占用、过期与错误重试沿用现有流程。
+- rc.12：增加本机 NEXT 2.0.22-next / Core 0.2.2-rc.1 / Cordis 4.1.0 的精确适配；保留原支持组合，适配新版上传暂存结构和 WebServer 响应限制。
 - rc.11：将资源依据不足改为明确保留，不再把整个会话删除挡住；普通删除、恢复及永久删除均适用。仅删除日志时不再读取损坏的旧归属证明；外部日志的宿主解码异常保留资源处理，目标日志异常仍拒绝。
 
 以下 rc.10 的六项修复继续保留：
@@ -42,7 +50,9 @@ NEXT 的 `desktop` profile 由 Electron 管理，使用应用内安装器。升�
 - 恢复前检查原工作区。缺失时先拒绝且不搬移文件；用户可选择未分组恢复，已有工作区成员关系及置顶、归档状态保留。
 - 中断的永久清理可从历史记录继续，不能把普通可恢复删除转成永久删除。
 
-## 验证与边界
+## 既有后端验证与边界
+
+以下是 rc.11 的历史验证记录；本次新增入口和宿主适配的实际结果见 [rc.12 验证记录](evidence/rc12-verification.json)。
 
 - rc.11 已在 Windows **NEXT 2.0.20-next / Core 0.2.1-rc.3** 和 **官方 DSH Web 0.2.1-rc.3** 完成三种范围的实际删除、重启与恢复验证。新增故障回归的最终覆盖以本次交付验收记录为准；不沿用旧版本的测试数量作为本次结果。
 - 使用宿主私有 API 和 Cordis 4.0.5 的精确适配。仅声明上述 Windows 版本的结果；其他宿主版本的协调桥接默认拒绝深度清理，未做 macOS/Linux 验收。
@@ -55,7 +65,7 @@ NEXT 的 `desktop` profile 由 Electron 管理，使用应用内安装器。升�
 
 ## 文档与开发
 
-[安装](docs/INSTALL.md) · [恢复](docs/RESTORE.md) · [rc.11 发布说明](docs/RELEASE_NOTES_RC11.md) · [历史发布说明](docs/RELEASE_NOTES.md) · [兼容性](evidence/compatibility.md) · [验收记录](evidence/acceptance-report.json) · [复核修复](evidence/review.md)
+[安装](docs/INSTALL.md) · [恢复](docs/RESTORE.md) · [rc.12 发布说明](docs/RELEASE_NOTES_RC12.md) · [历史发布说明](docs/RELEASE_NOTES.md) · [兼容性](evidence/compatibility.md) · [rc.12 桌面验收](evidence/rc12-live-next.json) · [复核修复](evidence/review.md)
 
 ```powershell
 npm ci --ignore-scripts

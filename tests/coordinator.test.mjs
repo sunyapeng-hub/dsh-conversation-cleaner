@@ -15,7 +15,7 @@ const moduleUrl=name=>pathToFileURL(path.join(installed,'node_modules',name,'lib
 const {Context}=await import(moduleUrl('@deepseek-ai/cordis'));
 const persistence=await import(moduleUrl('@deepseek-ai/dsh-session-persistence-jsonl'));
 const {WebServer}=await import(moduleUrl('@deepseek-ai/dsh-host-webserver'));
-const metadata={webServerVersion:'0.2.1-rc.3'};
+const metadata={webServerVersion:'0.2.1-rc.3',cordisVersion:'4.0.5'};
 async function fixture(t,{web=false}={}) {
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'cleaner-coordination-'));
  const ctx=new Context();
@@ -25,6 +25,16 @@ async function fixture(t,{web=false}={}) {
  t.after(async()=>{await coordinator.dispose();await ctx.fiber.dispose();await fs.rm(root,{recursive:true,force:true});});
  return {root,ctx,coordinator};
 }
+
+test('unreviewed core and Cordis combinations leave the original listener untouched',async t=>{
+ const {ctx,coordinator}=await fixture(t,{web:true}),original=ctx.webServer.server.listeners('request')[0];
+ for(const versions of [
+  {webServerVersion:'0.2.2-rc.1',cordisVersion:'4.0.5'},
+  {webServerVersion:'0.2.1-rc.3',cordisVersion:'4.1.0'},
+  {webServerVersion:'0.2.2-rc.5',cordisVersion:'4.1.0'},
+  {webServerVersion:'0.2.2-rc.1'}
+ ]){assert.equal(coordinator.install(versions),false);assert.equal(ctx.webServer.server.listeners('request')[0],original);}
+});
 
 test('native root ownership serializes competitors and nested calls keep one lease',async t=>{
  const {ctx,coordinator}=await fixture(t);const other=new RootCoordinator(ctx);

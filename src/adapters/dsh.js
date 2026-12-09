@@ -103,11 +103,11 @@ export class DshAdapter {
   }
   stagedReferences() {
     const uploads=this.ctx.get('fileUploads');if(!uploads)return [];
-    // Read-only compatibility bridge for rc3, whose public resolve() requires
+    // Read-only compatibility bridge: public resolve() requires
     // the receipt ID. No receipt is consumed, altered, or invented here.
     if(!this.coordinator?.receiptBridgeSupported||!(uploads.stagedFiles instanceof WeakMap))throw new CleanerError('STAGED_UPLOADS_UNSUPPORTED',422);
     const agents=this.ctx.get('agents')?.list();if(!agents)throw new CleanerError('STAGED_UPLOADS_UNSUPPORTED',422);
-    return agents.map(agent=>{const staged=uploads.stagedFiles.get(agent.session),events=staged?[...staged.values()].map(row=>row.file):[];if(events.some(ref=>typeof ref?.attachmentId!=='string'))throw new CleanerError('STAGED_UPLOADS_UNSUPPORTED',422);return {header:{id:'staged:'+agent.id},events};});
+    return agents.map(agent=>{const staged=uploads.stagedFiles.get(agent.session),events=staged?[...staged.values()].map(row=>row.file??row.attachment):[];if(events.some(ref=>typeof (ref?.attachmentId??ref?.attachment?.attachmentId)!=='string'))throw new CleanerError('STAGED_UPLOADS_UNSUPPORTED',422);return {header:{id:'staged:'+agent.id},events};});
   }
   async events(id) {
     const h=await this.persistence.open(id,'read');

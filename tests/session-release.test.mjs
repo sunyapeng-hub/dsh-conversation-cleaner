@@ -6,7 +6,7 @@ function fixture(t){
  const factory={async createAgent(owner,options){return this.resume(owner,options);},async resume(owner,{id}){const agent={id,session:{},phase:{kind:'idle'},status:'idle',inbox:{hasPending:false},owner};agents.set(id,agent);sessions.set(id,agent.session);return {agent,async dispose(){closed.push(id);agents.delete(id);sessions.delete(id);}};}};
  const original=factory.resume,services={agents:{requireFactory:()=>({target:factory}),get:id=>agents.get(id)},sessions:{get:id=>sessions.get(id)},fileUploads:{stagedFiles}};
  const ctx={get:key=>services[key],effect(fn){disposers.push(fn());},on(){return ()=>{};}};
- const bridge=new SessionReleaseBridge(ctx,{supported:true,receiptBridgeSupported:true,agentLoopVersion:'0.2.1-rc.3'});bridge.install();t.after(()=>disposers.reverse().forEach(f=>f()));
+ const bridge=new SessionReleaseBridge(ctx,{supported:true,receiptBridgeSupported:true,agentLoopVersion:'0.2.1-rc.3',cordisVersion:'4.0.5'});bridge.install();t.after(()=>disposers.reverse().forEach(f=>f()));
  return {bridge,factory,agents,sessions,closed,stagedFiles,disposers,original};
 }
 test('capture the original handle, preserve caller ownership, preview without closing, release only selected idle agent',async t=>{
@@ -34,4 +34,12 @@ test('already loaded rc3 agent closes through its original labeled lifecycle eff
  const dispose=async()=>{f.closed.push(agent.id);f.agents.delete(agent.id);f.sessions.delete(agent.id);};dispose[Symbol.for('cordis.effect')]={label:'agentLoop.lifecycle(startup)'};
  const owner={_disposables:[dispose]};f.factory.runtime={ctx:{root:{fiber:{_disposables:[]}},registry:new Map([['owner',{fibers:[owner]}]])}};f.bridge.coordinator.cordisVersion='4.0.5';
  assert.equal(f.bridge.blocker(agent.id),undefined);assert.deepEqual(f.closed,[]);await f.bridge.release([agent.id]);assert.deepEqual(f.closed,['startup']);
+});
+
+test('unreviewed AgentLoop and Cordis combinations do not capture or release owners',async t=>{
+ const f=fixture(t);f.disposers.pop()();
+ for(const [agentLoopVersion,cordisVersion] of [['0.2.2-rc.1','4.0.5'],['0.2.1-rc.3','4.1.0'],['0.2.2-rc.5','4.1.0']]){
+  const bridge=new SessionReleaseBridge(f.bridge.ctx,{supported:true,receiptBridgeSupported:true,agentLoopVersion,cordisVersion});
+  bridge.install();assert.equal(f.factory.resume,f.original);assert.notEqual(bridge.active,true);
+ }
 });

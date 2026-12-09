@@ -10,6 +10,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 // lock file in place; unlinking a POSIX lock inode breaks mutual exclusion.
 export const CONTROL_ID='dsh-conversation-cleaner-root-coordination-v1';
 export const BRIDGE_VERSION='0.2.1-rc.3';
+// These exact upstream/shell combinations have reviewed private bridge shapes.
+export const HOST_COMPATIBILITY=Object.freeze([
+  {core:'0.2.1-rc.3',cordis:'4.0.5',next:'2.0.20-next'},
+  {core:'0.2.2-rc.1',cordis:'4.1.0',next:'2.0.22-next'}
+]);
 const ownership=new AsyncLocalStorage();
 const problem=code=>Object.assign(new Error(code),{code,status:503});
 
@@ -88,15 +93,18 @@ export class RootCoordinator {
     const web=this.ctx.get('webServer'),server=web?.server;
     const lineage=[];for(let p=web;p;p=Object.getPrototypeOf(p))lineage.push(p.constructor?.name);
     const next=lineage.includes('NextWebServer');
-    if(metadata.webServerVersion!==BRIDGE_VERSION || (next&&metadata.desktopNextVersion!=='2.0.20-next') || !lineage.includes('WebServer') ||
+    const compatibility=HOST_COMPATIBILITY.find(row=>metadata.webServerVersion===row.core&&metadata.cordisVersion===row.cordis&&(!next||metadata.desktopNextVersion===row.next));
+    if(!compatibility || !lineage.includes('WebServer') ||
        !(server instanceof HttpServer || server instanceof HttpsServer) || typeof web.match!=='function' || typeof web.register!=='function' || typeof web.registerUpgrade!=='function' || server.listenerCount('request')!==1) {
       this.reason='HOST_COORDINATION_BRIDGE_UNSUPPORTED';return false;
     }
+    if(compatibility.core==='0.2.2-rc.1'&&(typeof web.responderFor!=='function'||typeof web.serveResource!=='function')){this.reason='HOST_COORDINATION_BRIDGE_UNSUPPORTED';return false;}
     if(typeof this.persistence?.acquireWriteLease!=='function'){this.reason='ROOT_LEASE_UNAVAILABLE';return false;}
     this.installed=true;
+    this.bridgeVersion=compatibility.core;
     this.agentLoopVersion=metadata.agentLoopVersion;
     this.cordisVersion=metadata.cordisVersion;
-    this.receiptBridgeSupported=metadata.fileUploadVersion===BRIDGE_VERSION;
+    this.receiptBridgeSupported=metadata.fileUploadVersion===compatibility.core;
     this.ctx.effect(()=>{
       const original=server.rawListeners('request')[0];
       const guarded=(req,res)=>{
@@ -110,13 +118,15 @@ export class RootCoordinator {
         const finished=()=>done.resolve();
         req.once('aborted',closed);res.once('close',closed);res.once('finish',finished);
         this.run(async()=>{
-          // rc3's original Node listener deliberately returns void. Await the
-          // version-pinned matched route itself so disconnect/early res.end()
+          // The original Node listener returns void. Await the reviewed
+          // responder itself so disconnect/early res.end()
           // cannot release ownership while its async mutation is still alive.
           // NEXT's registered handler retains its own native admission checks.
-          const route=web.match(pathname);
+          const route=this.bridgeVersion==='0.2.2-rc.1'?web.responderFor(pathname):web.match(pathname);
           if(!route){res.writeHead(404);res.end();return;}
-          await route.handler(req,res);
+          if(typeof route==='function')await route(req,res);
+          else if('resource' in route)await web.serveResource(req,res,new URL(req.url??'/','http://localhost'),route.resource);
+          else await route.handler(req,res);
           await done.promise;
         },{signal:cancelled.signal}).catch(error=>{
           if(!res.destroyed&&!res.writableEnded){if(res.headersSent)res.destroy(error);else{res.writeHead(503,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({ok:false,code:error.code??'COORDINATION_UNAVAILABLE'}));}}

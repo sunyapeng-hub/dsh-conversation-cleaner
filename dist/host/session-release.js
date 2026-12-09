@@ -1,11 +1,12 @@
 import {CleanerError} from './cleaner.js';
+import {HOST_COMPATIBILITY} from './coordinator.js';
 
 // rc3 has no close RPC. Retain its original AgentHandle instead of detaching
 // stores or deleting lock files. The factory still receives the original owner.
 export class SessionReleaseBridge {
   constructor(ctx,coordinator){this.ctx=ctx;this.coordinator=coordinator;this.handles=new Map();}
   install(){
-    if(!this.coordinator?.supported||this.coordinator.agentLoopVersion!=='0.2.1-rc.3')return;
+    if(!this.coordinator?.supported||!HOST_COMPATIBILITY.some(row=>row.core===this.coordinator.agentLoopVersion&&row.cordis===this.coordinator.cordisVersion))return;
     const factory=this.ctx.get('agents')?.requireFactory?.().target;
     if(!factory||typeof factory.createAgent!=='function'||typeof factory.resume!=='function')return;
     this.factory=factory;
@@ -25,7 +26,7 @@ export class SessionReleaseBridge {
   }
   handleFor(id,agent){
     const saved=this.handles.get(id);if(saved?.agent===agent)return saved;
-    if(this.coordinator.cordisVersion!=='4.0.5')return;
+    if(!this.active)return;
     // Configured/startup agents bypass createAgent/resume. Cordis retains the
     // original owner effect, whose teardown closes scope + persistence + both
     // registries in the factory's own order. Never detach those pieces by hand.

@@ -114,6 +114,31 @@ test('staged unsent upload receipts and recoverable quarantined references retai
  const quarantined=await f.adapter.inspect(id,{mode:'full'});assert.deepEqual(quarantined.blockers,[]);assert.equal(quarantined.candidates.filter(c=>c.kind==='attachment').length,0);
  await fs.writeFile(path.join(op,'journal.json'),JSON.stringify({state:'VERIFIED',metadata:{}}));retained(await f.adapter.inspect(id,{mode:'full'}),'QUARANTINE_REFERENCE_UNKNOWN');
 });
+
+test('actual current upload receipts preserve a staged attachment without downgrading proven cleanup',async t=>{
+ const f=await fixture(t);
+ const {Context}=await import('../research/installed-next/node_modules/@deepseek-ai/cordis/lib/index.js');
+ const {LocalAttachmentStore}=await import('../research/installed-next/node_modules/@deepseek-ai/dsh-attachment-local/lib/index.js');
+ const {FileUploads}=await import('../research/installed-next/node_modules/@deepseek-ai/dsh-client-file-upload/lib/index.js');
+ const ctx=new Context();t.after(()=>ctx.fiber.dispose());
+ const agent={id:other,session:{header:{}}},agents={get:sid=>sid===other?agent:undefined,list:()=>[agent]};
+ ctx.provide('agents',agents);
+ ctx.provide('commands',{registerFileReceiptResolver(){return ()=>{};}});
+ ctx.provide('connection',{fetch:{register(){return ()=>{};}}});
+ const store=new LocalAttachmentStore(ctx,{dshHome:f.root});
+ const uploads=new FileUploads(ctx);
+ const upload=await uploads.uploadStream({sessionId:other,name:'pending-current.txt',data:[Buffer.from('current staged receipt')]});
+ f.services.attachments=store;f.services.fileUploads=uploads;f.services.agents=agents;f.coordinator.receiptBridgeSupported=true;
+ f.events.set(id,[{type:'user/message',data:{content:[{type:'file',attachment:upload.file}]}}]);
+ const pending=await f.adapter.inspect(id,{mode:'full'});
+ assert.deepEqual(pending.blockers,[]);assert.notEqual(pending.resourcePolicy,'preserve_unverified');
+ assert.equal(pending.candidates.filter(c=>c.kind==='attachment').length,0);
+ assert.ok(pending.preserved.some(row=>row.reason==='SHARED_ATTACHMENT'));
+ assert.equal(uploads.stagedFiles.get(agent.session).size,1,'preview must not consume the upload');
+ const prompt=uploads.bindPrompt(agent,[upload.receiptId],'synthetic-prompt');prompt.commit();uploads.retirePrompt(agent,'synthetic-prompt');
+ const orphan=await f.adapter.inspect(id,{mode:'full'});
+ assert.deepEqual(orphan.blockers,[]);assert.ok(orphan.candidates.some(c=>c.kind==='attachment'&&c.path===store.fileHostPath(upload.file)));
+});
 test('registry comparison detects stale foreign globals and records before any overwrite',async t=>{
  const f=await fixture(t);assert.equal(typeof f.adapter.checkRegistry,'function');await f.adapter.checkRegistry();const file=path.join(f.storages,'workspace.json');const disk=JSON.parse(await fs.readFile(file,'utf8'));disk.global.pinnedSessionIds=[other];await fs.writeFile(file,JSON.stringify(disk));await assert.rejects(f.adapter.checkRegistry(),e=>e.code==='REGISTRY_EXTERNAL_CHANGE_RESTART_REQUIRED');
  disk.global=structuredClone(f.state);disk.tables.workspaces.foreign={id:'foreign',sessionIds:[other]};await fs.writeFile(file,JSON.stringify(disk));await assert.rejects(f.adapter.checkRegistry(),e=>e.code==='REGISTRY_EXTERNAL_CHANGE_RESTART_REQUIRED');assert.equal(f.services.workspaceRegistry.list().length,0);

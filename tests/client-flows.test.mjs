@@ -4,20 +4,21 @@ import vm from 'node:vm';
 import fs from 'node:fs/promises';
 
 const source=await fs.readFile(new URL('../src/client/index.js',import.meta.url),'utf8');
-function harness(handler) {
+function harness(handler,locale='zh') {
   const instances=new Map(),slots={},calls=[],timers=new Map();let current,index,clock=10000,nextTimer=1,definition;
   const React={Fragment:Symbol('fragment'),createElement:(type,props,...children)=>({type,props:props??{},children:children.flat(Infinity)}),useState(initial){const owner=current,n=index++;if(!(n in owner.values))owner.values[n]=initial;return [owner.values[n],value=>{owner.values[n]=typeof value==='function'?value(owner.values[n]):value;}];},useRef(initial){const n=index++;return current.values[n]??=({current:initial});},useEffect(effect,deps){const n=index++,old=current.values[n];if(!old||deps.some((v,i)=>v!==old.deps[i])){current.effects.push(()=>{old?.cleanup?.();current.values[n]={deps,cleanup:effect()};});}}};
   const ui={MenuItemButton:'menuitem',Modal:'modal'},FakeDate=class extends Date {static now(){return clock;}};
   vm.runInNewContext(source,{window:{__ModuleLoader__:{load(value){definition=value;}}},document:{},Date:FakeDate,Intl,AbortController,setTimeout:(fn,ms)=>{const id=nextTimer++;timers.set(id,{fn,at:clock+ms});return id;},clearTimeout:id=>timers.delete(id),fetch:async(url,init)=>{const action=url.split('/').pop(),body=JSON.parse(init.body);calls.push({action,body,signal:init.signal});try{return {ok:true,json:async()=>await handler(action,body,calls)}}catch(error){throw error;}}});
-  definition.factory(name=>name==='react'?React:ui).apply({effect:()=>{},slots:{inject:(_name,fn)=>fn(),register:(options,component)=>{slots[options.name]=component;}}});
-  const t=key=>({recoverable:'可恢复',purgeUnfinished:'清理未完成',restoreFailed:'恢复失败',permanentlyDeleted:'已永久删除',processing:'处理中',menu:'删除对话',remove:'删除',done:'已删除',restoreAction:'恢复',restored:'已恢复',history:'删除记录与恢复',ungrouped:'恢复为未分组对话',resumePurge:'继续永久清理',compact:'清理旧残留',retry:'重新预览',close:'关闭',cancel:'取消'})[key]??key;
+  let messages;
+  definition.factory(name=>name==='react'?React:ui).apply({effect:(fn,label)=>{if(label==='conversation-cleaner locale')return fn();},locale:{register:(_namespace,value)=>{messages=value;}},slots:{inject:(_name,fn)=>fn(),register:(options,component)=>{slots[options.name]=component;}}});
+  const t=key=>messages[locale][key]??key;
   function render(component,props={},name=component.name){let owner=instances.get(name);if(!owner){owner={values:[],effects:[]};instances.set(name,owner);}current=owner;index=0;const tree=component(props);while(owner.effects.length)owner.effects.shift()();return tree;}
   function menu(){return render(slots['sidebar.workspaces.session.menu.item'],{sessionId:'chosen-session',displayTitle:'Chosen',useMenuOpenState:()=>[true,()=>{}],t});}
   function find(tree,predicate){if(!tree||typeof tree!=='object')return null;if(predicate(tree))return tree;for(const child of tree.children??[]){const value=find(child,predicate);if(value)return value;}return null;}
   function textOf(tree){return typeof tree==='string'?tree:(tree?.children??[]).map(textOf).join('');}
   function button(tree,label){return find(tree,node=>(node.type==='button'||node.type==='menuitem')&&textOf(node)===label);}
   let bodyType,bodyProps;
-  function open(history=false){const item=button(menu(),history?'删除记录与恢复':'删除对话');assert.ok(item,'menu entry '+(history?'history':'delete'));item.props.onSelect();const dialog=render(slots['shell.overlay'],{t});bodyType=dialog.type;bodyProps=dialog.props;return body();}
+  function open(history=false){const label=t(history==='permanent'?'permanentRemove':history?'history':'menu'),item=button(menu(),label);assert.ok(item,'menu entry '+label);item.props.onSelect();const dialog=render(slots['shell.overlay'],{t});bodyType=dialog.type;bodyProps=dialog.props;return body();}
   function body(){return render(bodyType,bodyProps);}
   async function settle(){for(let i=0;i<16;i++){await Promise.resolve();body();}return body();}
   function all(tree){return [tree,...(tree?.children??[]).flatMap(child=>typeof child==='object'?all(child):[])];}
@@ -25,13 +26,45 @@ function harness(handler) {
   function unmount(){for(const owner of instances.values())for(const hook of owner.values)hook?.cleanup?.();}
   function pluginAction(name='dsh-conversation-cleaner'){assert.ok(slots['plugins.detail.actions'],'plugin details recovery entry');return render(slots['plugins.detail.actions'],{subject:{kind:'bundle',pkg:{name}},t});}
   function openFromPlugin(){const action=pluginAction();button(action,'删除记录与恢复').props.onClick();const dialog=render(slots['shell.overlay'],{t});bodyType=dialog.type;bodyProps=dialog.props;return body();}
-  return {open,openFromPlugin,pluginAction,body,settle,button,find,textOf,footer,all,calls,timers,unmount,setClock:value=>clock=value,advance:async(ms)=>{clock+=ms;const due=[...timers].filter(([,v])=>v.at<=clock);for(const[id,v]of due){timers.delete(id);v.fn();}body();for(let i=0;i<8;i++)await Promise.resolve();return body();}};
+  return {open,openFromPlugin,pluginAction,menu,body,settle,button,find,textOf,footer,all,calls,timers,unmount,setClock:value=>clock=value,advance:async(ms)=>{clock+=ms;const due=[...timers].filter(([,v])=>v.at<=clock);for(const[id,v]of due){timers.delete(id);v.fn();}body();for(let i=0;i<8;i++)await Promise.resolve();return body();}};
 }
 const plan=(id='plan-1',expiresAt=20000)=>({ok:true,planId:id,confirmation:'confirm-'+id,expiresAt,blockers:[],children:[],counts:{files:1,bytes:3},session:{cwd:'fixture',logBytes:3},candidates:[],preserved:[]});
 const ok={ok:true};
 
+for(const [locale,label,cancel,warning] of [['zh','永久删除','取消','永久删除后无法恢复。'],['en','Permanently delete','Cancel','Permanent deletion cannot be restored.']]){
+  test(`${locale} permanent menu previews only the chosen conversation and commits after confirmation`,async()=>{
+    const h=harness(action=>action==='plan'?{...plan(),children:[{sessionId:'child-session'}]}:{ok:true,restorable:false},locale);
+    const menu=h.menu(),item=h.button(menu,label);
+    assert.ok(item,'permanent menu entry');assert.equal(item.props.danger,true);
+    assert.ok(h.find(item,node=>node.type==='svg'),'trash icon');
+    assert.equal(menu.children.at(-1),item,'permanent action is last');
+    h.open('permanent');let tree=await h.settle();
+    assert.equal(tree.props.title,label);assert.match(h.textOf(tree),/Chosen/);assert.ok(h.textOf(tree).includes(warning));
+    assert.equal(h.all(tree).filter(node=>node?.type==='input').length,0,'shortcut has no expanded scope or permanent toggle');
+    assert.deepEqual(h.calls.map(call=>({action:call.action,body:call.body})),[{action:'plan',body:{sessionId:'chosen-session',mode:'chat_only',includeDescendants:false}}]);
+    assert.equal(h.button(h.footer(tree),label).props.disabled,false);
+    await h.button(h.footer(tree),label).props.onClick();tree=await h.settle();
+    assert.deepEqual(h.calls.find(call=>call.action==='commit').body,{planId:'plan-1',confirmation:'confirm-plan-1',acknowledged:true,permanent:true});
+    assert.equal(h.find(tree,node=>node.type==='button'&&['恢复','Restore'].includes(h.textOf(node))),null);
+    h.unmount();
+  });
+  test(`${locale} cancelling permanent deletion sends no commit`,async()=>{
+    const h=harness(()=>plan(),locale);h.open('permanent');const tree=await h.settle();
+    h.button(h.footer(tree),cancel).props.onClick();
+    assert.equal(h.calls.filter(call=>call.action==='commit').length,0);h.unmount();
+  });
+}
+
+test('permanent shortcut stays disabled while preview is loading or blocked',async()=>{
+  let resolvePlan;const h=harness(()=>new Promise(resolve=>resolvePlan=resolve));h.open('permanent');
+  assert.equal(h.button(h.footer(h.body()),'永久删除').props.disabled,true);
+  await h.settle();resolvePlan({...plan(),blockers:['SESSION_BUSY']});const tree=await h.settle();
+  assert.equal(h.button(h.footer(tree),'永久删除').props.disabled,true);
+  await h.button(h.footer(tree),'永久删除').props.onClick();assert.equal(h.calls.filter(call=>call.action==='commit').length,0);h.unmount();
+});
+
 test('retained-resource preview shows its actual scope before confirmation and enables deletion',async()=>{
- const h=harness(()=>({...plan(),resourcePolicy:'preserve_unverified',warnings:['UNVERIFIED_RESOURCES_PRESERVED'],session:{cwd:'fixture',logBytes:3,attachmentCount:null},counts:{files:1,bytes:3,outputs:0},preserved:[{path:'fixture',reason:'UNVERIFIED_RESOURCES_PRESERVED'}]}));h.open();let tree=await h.settle();h.find(tree,n=>n.type==='input'&&n.props.value==='full').props.onChange();h.body();tree=await h.settle();assert.equal(h.button(h.footer(tree),'删除').props.disabled,false);const notice=h.find(tree,n=>n.props.role==='note');assert.ok(notice);assert.match(h.textOf(notice),/本次仅删除对话，文件和附件保留/);assert.equal(h.find(notice,n=>n.type==='details'),null);assert.doesNotMatch(h.textOf(tree),/null/);assert.match(h.textOf(tree),/unknown/);h.unmount();
+ const h=harness(()=>({...plan(),resourcePolicy:'preserve_unverified',warnings:['UNVERIFIED_RESOURCES_PRESERVED'],session:{cwd:'fixture',logBytes:3,attachmentCount:null},counts:{files:1,bytes:3,outputs:0},preserved:[{path:'fixture',reason:'UNVERIFIED_RESOURCES_PRESERVED'}]}));h.open();let tree=await h.settle();h.find(tree,n=>n.type==='input'&&n.props.value==='full').props.onChange();h.body();tree=await h.settle();assert.equal(h.button(h.footer(tree),'删除').props.disabled,false);const notice=h.find(tree,n=>n.props.role==='note');assert.ok(notice);assert.match(h.textOf(notice),/本次仅删除对话，文件和附件保留/);assert.equal(h.find(notice,n=>n.type==='details'),null);assert.doesNotMatch(h.textOf(tree),/null/);assert.match(h.textOf(tree),/未知/);h.unmount();
 });
 
 test('plugin details opens recovery without any session and excludes other packages',async()=>{

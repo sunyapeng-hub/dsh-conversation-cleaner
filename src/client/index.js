@@ -49,9 +49,12 @@ window.__ModuleLoader__.load({
     function openHistory(operationId) {request={view:'history',operationId,nonce:++requestNonce};notify();}
     function Menu({sessionId,displayTitle,useMenuOpenState,t}) {
       const [,setOpen]=useMenuOpenState();
+      const openDeletion=intent=>{setOpen(false);request={sessionId,title:displayTitle||(t('menu')==='删除对话'?'未命名对话':'Untitled conversation'),intent,nonce:++requestNonce};notify();};
       return h(React.Fragment,null,
-        h(ui.MenuItemButton,{danger:true,separatorBefore:true,onSelect:()=>{setOpen(false);request={sessionId,title:displayTitle||(t('menu')==='删除对话'?'未命名对话':'Untitled conversation'),nonce:++requestNonce};notify();}},t('menu')),
-        h(ui.MenuItemButton,{onSelect:()=>{setOpen(false);openHistory();}},h('span',{className:'dcc-menu-history'},t('history'))));
+        h(ui.MenuItemButton,{danger:true,separatorBefore:true,onSelect:()=>openDeletion('recoverable')},t('menu')),
+        h(ui.MenuItemButton,{onSelect:()=>{setOpen(false);openHistory();}},h('span',{className:'dcc-menu-history'},t('history'))),
+        h(ui.MenuItemButton,{danger:true,separatorBefore:true,onSelect:()=>openDeletion('permanent')},
+          h('span',{className:'dcc-menu-action',style:{display:'inline-flex',alignItems:'center',gap:8}},h('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true,focusable:'false'},h('path',{d:'M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6'})),t('permanentRemove'))));
     }
     function Dialog({t}) {
       const [selected,setSelected]=React.useState(request);
@@ -59,7 +62,8 @@ window.__ModuleLoader__.load({
       return selected?h(selected.view==='history'?RecoveryDialog:DialogBody,{key:selected.nonce,selected,t}):null;
     }
     function DialogBody({selected,t}) {
-      const [mode,setMode]=React.useState('chat_only'),[children,setChildren]=React.useState(false),[plan,setPlan]=React.useState(null),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),[revision,setRevision]=React.useState(0),[permanent,setPermanent]=React.useState(false),[result,setResult]=React.useState(null);
+      const quickPermanent=selected.intent==='permanent';
+      const [mode,setMode]=React.useState('chat_only'),[children,setChildren]=React.useState(false),[plan,setPlan]=React.useState(null),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),[revision,setRevision]=React.useState(0),[permanent,setPermanent]=React.useState(quickPermanent),[result,setResult]=React.useState(null);
       const inFlight=React.useRef(false),chinese=t('menu')==='删除对话';
       const reason=code=>reasons[code]?.[chinese?0:1]??code;
       React.useEffect(()=>{
@@ -101,10 +105,10 @@ window.__ModuleLoader__.load({
         error==='RESTORE_WORKSPACE_MISSING'&&h('button',{type:'button',className:'dcc-refresh',disabled:busy,onClick:()=>restore(true)},t('ungrouped')),recoveryLink,
         result.restorable&&h('details',null,h('summary',null,t('recoveryInfo')),h('p',null,t('quarantine')),h('code',null,result.operationId))):h(React.Fragment,null,
         h('p',{className:'dcc-sub'},selected.title),
-        h('fieldset',{disabled:busy,className:'dcc-modes'},h('legend',null,t('scope')),['chat_only','chat_and_outputs','full'].map(value=>h('label',{key:value,className:'dcc-mode'},h('input',{type:'radio',name:'dcc-mode',value,checked:mode===value,onChange:()=>{setPlan(null);setMode(value);}}),t(value)))),
+        !quickPermanent&&h('fieldset',{disabled:busy,className:'dcc-modes'},h('legend',null,t('scope')),['chat_only','chat_and_outputs','full'].map(value=>h('label',{key:value,className:'dcc-mode'},h('input',{type:'radio',name:'dcc-mode',value,checked:mode===value,onChange:()=>{setPlan(null);setMode(value);}}),t(value)))),
         !plan?.warnings?.length&&h('p',{className:'dcc-help'},t({chat_only:'a',chat_and_outputs:'b',full:'c'}[mode])),
         plan?.warnings?.length>0&&h('div',{className:'dcc-help',role:'note'},plan.warnings.map(code=>h('p',{key:code},reason(code)))),
-        (plan?.children?.length>0||children)&&h('label',{className:'dcc-check'},h('input',{type:'checkbox',checked:children,disabled:busy,onChange:e=>{setPlan(null);setChildren(e.target.checked);}}),t('children')+' ('+(plan?.children?.length??'…')+')'),
+        !quickPermanent&&(plan?.children?.length>0||children)&&h('label',{className:'dcc-check'},h('input',{type:'checkbox',checked:children,disabled:busy,onChange:e=>{setPlan(null);setChildren(e.target.checked);}}),t('children')+' ('+(plan?.children?.length??'…')+')'),
         !plan&&!error&&h('p',{role:'status',className:'dcc-help'},t('loading')),
         plan&&h('details',{className:'dcc-details'},h('summary',null,t('list')+' · '+plan.counts.files+' '+t('files')+' · '+fmt(plan.counts.bytes)),
           h('dl',{className:'dcc-meta'},h('dt',null,t('id')),h('dd',null,selected.sessionId),h('dt',null,t('cwd')),h('dd',null,plan.session.cwd),h('dt',null,t('logs')),h('dd',null,fmt(plan.session.logBytes)),h('dt',null,t('outputs')),h('dd',null,mode==='chat_only'||plan.resourcePolicy==='preserve_unverified'?t('unknown'):String(plan.counts.outputs)),h('dt',null,t('attachments')),h('dd',null,mode==='full'&&plan.session.attachmentCount!=null?String(plan.session.attachmentCount):t('unknown'))),
@@ -112,9 +116,10 @@ window.__ModuleLoader__.load({
         plan?.blockers?.length>0&&h('div',{className:'dcc-warning',role:'alert'},plan.blockers.map(code=>h('p',{key:code},reason(code)))),
         error&&h('p',{className:'dcc-error',role:'alert'},reason(error)),recoveryLink,
         !busy&&(error||plan?.blockers?.length>0)&&h('button',{type:'button',className:'dcc-refresh',onClick:()=>setRevision(r=>r+1)},t('retry')),
-        h('label',{className:'dcc-check'},h('input',{type:'checkbox',checked:permanent,disabled:busy,onChange:e=>setPermanent(e.target.checked)}),t('permanent'))
+        !quickPermanent&&h('label',{className:'dcc-check'},h('input',{type:'checkbox',checked:permanent,disabled:busy,onChange:e=>setPermanent(e.target.checked)}),t('permanent')),
+        permanent&&h('p',{className:'dcc-warning'},t('permanentWarning'))
       );
-      return h(ui.Modal,{open:true,onClose:close,title:t('title'),closeLabel:t('close'),className:'dcc-modal',contentClassName:'dcc-content',footer:h('div',{className:'dcc-footer'},h('button',{type:'button',disabled:busy,onClick:close},t(result?'close':'cancel')),!result&&h('button',{type:'button',className:'dcc-danger',disabled:busy||!ready,onClick:submit},t(busy?'busy':permanent?'permanentRemove':'remove')))},body);
+      return h(ui.Modal,{open:true,onClose:close,title:t(quickPermanent?'permanentRemove':'title'),closeLabel:t('close'),className:'dcc-modal',contentClassName:'dcc-content',footer:h('div',{className:'dcc-footer'},h('button',{type:'button',disabled:busy,onClick:close},t(result?'close':'cancel')),!result&&h('button',{type:'button',className:'dcc-danger',disabled:busy||!ready,onClick:submit},t(busy?'busy':permanent?'permanentRemove':'remove')))},body);
     }
     function RecoveryDialog({selected,t}) {
       const [operations,setOperations]=React.useState(null),[operationId,setOperationId]=React.useState(selected.operationId??''),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false),[revision,setRevision]=React.useState(0),[status,setStatus]=React.useState('');
