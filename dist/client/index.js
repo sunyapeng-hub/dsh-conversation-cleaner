@@ -55,12 +55,12 @@ window.__ModuleLoader__.load({
         h(ui.MenuItemButton,{danger:true,separatorBefore:true,onSelect:openDeletion},
           h('span',{className:'dcc-menu-action',style:{display:'inline-flex',alignItems:'center',gap:8}},h('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true,focusable:'false'},h('path',{d:'M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6'})),t('permanentRemove'))));
     }
-    function Dialog({t}) {
+    function Dialog({t,onDeleted}) {
       const [selected,setSelected]=React.useState(request);
       React.useEffect(()=>{listeners.add(setSelected);return()=>listeners.delete(setSelected);},[]);
-      return selected?h(selected.view==='history'?RecoveryDialog:DialogBody,{key:selected.nonce,selected,t}):null;
+      return selected?h(selected.view==='history'?RecoveryDialog:DialogBody,{key:selected.nonce,selected,t,onDeleted}):null;
     }
-    function DialogBody({selected,t}) {
+    function DialogBody({selected,t,onDeleted}) {
       const [plan,setPlan]=React.useState(null),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),[revision,setRevision]=React.useState(0);
       const inFlight=React.useRef(false),chinese=t('menu')==='删除对话';
       const reason=code=>reasons[code]?.[chinese?0:1]??code;
@@ -83,9 +83,10 @@ window.__ModuleLoader__.load({
         if(inFlight.current||!plan||plan.blockers.length||error)return;
         if(plan.expiresAt<=Date.now()){setPlan(null);setRevision(r=>r+1);return;}
         inFlight.current=true;setBusy(true);setError('');let completed=false;
-        try{await post('commit',{planId:plan.planId,confirmation:plan.confirmation,acknowledged:true,permanent:true});completed=true;request=null;notify();}
+        try{await post('commit',{planId:plan.planId,confirmation:plan.confirmation,acknowledged:true,permanent:true});completed=true;}
         catch(e){setPlan(null);setError(e.message);}
         finally{inFlight.current=false;if(!completed)setBusy(false);}
+        if(completed){request=null;notify();onDeleted(selected.sessionId);}
       };
       return h(ui.Modal,{open:true,onClose:close,title:t('permanentRemove'),closeLabel:t('close'),className:'dcc-modal',contentClassName:'dcc-content',footer:h('div',{className:'dcc-footer'},h('button',{type:'button',disabled:busy,onClick:close},t('cancel')),h('button',{type:'button',className:'dcc-danger',disabled:busy||!ready,onClick:submit},t(busy?'busy':'permanentRemove')))},
         h('p',{className:'dcc-sub'},selected.title),
@@ -140,12 +141,15 @@ window.__ModuleLoader__.load({
       return h('button',{type:'button',className:'dcc-refresh',onClick:()=>openHistory()},t('history'));
     }
     function apply(ctx) {
+      const onDeleted=sessionId=>{
+        if(ctx.uiWorkspace.selection.getSnapshot().sessionId===sessionId&&ctx.layout.panelInfo.getSnapshot().activePanelId===null)ctx.uiWorkspace.clearMain();
+      };
       ctx.effect(()=>ctx.locale.register(NS,{en,zh}),'conversation-cleaner locale');
       ctx.effect(()=>{const style=document.createElement('style');style.textContent=css;document.head.append(style);return()=>{style.remove();request=null;listeners.clear();};});
       ctx.slots.inject('sidebar.workspaces.session.menu.item',()=>ctx.slots.register({name:'sidebar.workspaces.session.menu.item',id:NS,order:500,locale:NS},Menu));
-      ctx.slots.inject('shell.overlay',()=>ctx.slots.register({name:'shell.overlay',id:NS,locale:NS},Dialog));
+      ctx.slots.inject('shell.overlay',()=>ctx.slots.register({name:'shell.overlay',id:NS,locale:NS,inject:()=>({onDeleted})},Dialog));
       ctx.slots.inject('plugins.detail.actions',()=>ctx.slots.register({name:'plugins.detail.actions',id:NS,order:500,locale:NS},PluginRecoveryAction));
     }
-    return {inject:['slots','locale'],apply};
+    return {inject:['slots','locale','uiWorkspace','layout'],apply};
   }
 });

@@ -1,0 +1,35 @@
+{
+  "version": "1.0.0-rc.14",
+  "host": "DSH Next 2.0.22-next / Core 0.2.2-rc.1",
+  "status": "PASS",
+  "scope": "Real desktop profile; only newly created acceptance conversations were deleted",
+  "startedAt": "2026-12-09T05:38:46.686Z",
+  "relatedClientTests": {
+    "command": "node --test tests/client-flows.test.mjs",
+    "passed": 20,
+    "failed": 0
+  },
+  "checks": [
+    "cancelling background deletion preserves both the viewed conversation and target log",
+    "deleting a background conversation keeps the current conversation visible and its log bytes unchanged",
+    "deleting the currently viewed conversation removes its old message and title, closes its dialog, and exits the unavailable conversation page",
+    "selected fixture logs were removed while all pre-existing conversations and the workspace file were retained",
+    "both permanent operations finished with no pending recovery"
+  ],
+  "screenshots": [],
+  "cleanup": {
+    "temporaryConversationsRemoved": true,
+    "temporaryWorkspaceUnregistered": true,
+    "existingConversationsPreserved": true,
+    "workspaceFileRetained": true
+  },
+  "finishedAt": "2026-12-09T05:38:57.419Z",
+  "finalRestart": {
+    "InstalledVersion": "1.0.0-rc.14",
+    "NormalStartup": true,
+    "HostReady": true,
+    "RendererReady": true,
+    "Coordinated": true,
+    "TemporaryDebugPortClosed": true
+  }
+}

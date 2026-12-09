@@ -1,6 +1,6 @@
 {
   "name": "dsh-conversation-cleaner",
-  "version": "1.0.0-rc.13",
+  "version": "1.0.0-rc.14",
   "private": true,
   "description": "Confirmed conversation cleanup for DSH and DSH NEXT",
   "type": "module",
@@ -31,7 +31,9 @@
     "evidence/rc12-live-next.json",
     "docs/RELEASE_NOTES_RC13.md",
     "evidence/rc13-ui.json",
-    "evidence/rc13-live-next.json"
+    "evidence/rc13-live-next.json",
+    "docs/RELEASE_NOTES_RC14.md",
+    "evidence/rc14-live-next.json"
   ],
   "engines": {
     "node": ">=22.19"
